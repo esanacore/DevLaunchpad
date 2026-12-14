@@ -14,6 +14,9 @@ the GitHub sync and edit a live `config.json`. Nothing is launched; the page sho
 command each action would run. It is one self-contained HTML file, so open it from a clone with
 no build or network.
 
+**[See the plate](docs/drawings/plate.svg)**: the extension's main parts on one page, drawn as a patent-style
+plate, with a numbered key in [`docs/drawings/README.md`](docs/drawings/README.md).
+
 ## Project Structure
 
 ```

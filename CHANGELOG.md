@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Plate** (`docs/drawings/plate.svg`, linked from the README): one page that draws the extension's main
+  parts and how a command moves through them, in the manner of an antique patent drawing, with a numbered
+  key in `docs/drawings/README.md`. Agent instruction files now also require keeping the drawings current
+  (Engineering Constitution 1.57.0, ADR-0008).
 - **Demo page published**: `.github/workflows/demo-pages.yml` publishes `demo.html` (and nothing else from the repository) to GitHub Pages at https://esanacore.github.io/DevLaunchpad/ whenever the page changes; the README links the live copy.
 - **Interactive demo page** (`demo.html`, linked from the README): a self-contained, clearly labeled
   simulation of the Command Palette running Dev Launchpad. It reproduces the real top-level commands,
