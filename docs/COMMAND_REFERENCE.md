@@ -2,7 +2,7 @@
 
 This document provides a quick reference for common commands used in Dev Launchpad.
 
-all commands should be run from the repository root.
+All commands should be run from the repository root.
 
 ## Development
 
@@ -19,7 +19,7 @@ all commands should be run from the repository root.
 
 ## Deployment
 
-- `dotnet publish Dev,aunchpad/DevLaunchpad.csproj -c Release -r win-x64`: Publish for win-x64.
+- `dotnet publish DevLaunchpad/DevLaunchpad.csproj -c Release -r win-x64`: Publish for win-x64.
 ## Command Palette Interaction
 
-- `reload`: Type this in Command Palette aWin+Alt+Space) to refesh extensions.
+- `reload`: Type this in Command Palette (Win+Alt+Space) to refresh extensions.
