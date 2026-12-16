@@ -319,11 +319,13 @@
         <li>The nine top-level commands, every page title, item title, subtitle and toast message.</li>
         <li>The default <code>config.json</code>, its field names, and how missing or blank entries are skipped.</li>
         <li>Repository search over name, path, tech stack and the status words <code>dirty</code>, <code>unsynced</code>,
-          <code>ahead</code>, <code>behind</code>, <code>stashed</code>, <code>stash</code>.</li>
-        <li>The subtitle format <code>[branch ↕ * ~N]  (Stack)  path</code> and the ordering: pinned, then recent, then name.</li>
+          <code>ahead</code>, <code>behind</code>, <code>stashed</code>, <code>stash</code>, <code>stale</code> (no activity for 90+ days).</li>
+        <li>The subtitle format <code>[branch ↕ * ~N]  (Stack)  3d ago  path</code> and the ordering: pinned, then recent, then name.</li>
+        <li><em>Run Task…</em> on each repo, and the exact terminal command it runs (<code>wt -d "…" cmd /k npm run dev</code>).</li>
+        <li>The Local Servers page listing dev servers that are <em>running now</em> on known dev ports, minus ones already in <code>LocalUrls</code>.</li>
         <li>The repo context menu, including <em>Open on GitHub</em> vs <em>Open Remote in Browser</em> and
           <em>Merge Requests</em> for GitLab.</li>
-        <li>Clone URL parsing (<code>https://</code>, <code>git@</code>, <code>ssh://</code>) and the destination path.</li>
+        <li>Clone URL checks and parsing (<code>https://</code>, <code>git@</code>, <code>ssh://</code>; values like <code>--upload-pack=…</code> or <code>ext::…</code> are refused) and the destination path.</li>
         <li>The six custom command types: <code>url</code>, <code>folder</code>, <code>command</code>,
           <code>terminal-in-folder</code>, <code>wsl-command</code>, <code>ssh</code>.</li>
         <li>The exact command lines in the launch log, including <code>wt -d "…"</code> for Windows Terminal.</li>
@@ -333,6 +335,7 @@
       <h3>Simulated for this page</h3>
       <ul>
         <li>Nothing is launched, opened, cloned, checked out or copied. The launch log shows what would happen.</li>
+        <li>Each sample repo's last-activity age and detected tasks, and which ports are listening (4200, 5173 and 6006 here).</li>
         <li>The repositories, branches, remotes and git status are a fictional sample. The real extension reads them
           from <code>.git</code> folders on disk.</li>
         <li>The folders that "exist" are just the sample's. A path outside it gives the real "Folder not found" or
@@ -426,6 +429,13 @@
 }</pre>
 
 <!-- The script Dev Launchpad generates for "Sync All GitHub Repos" (GitHubSync.BuildSyncScript, default limit 1000). -->
+<pre id="sim-listeners" hidden>[
+  { "port": 445, "url": "" },
+  { "port": 4200, "url": "http://localhost:4200" },
+  { "port": 5173, "url": "http://localhost:5173" },
+  { "port": 6006, "url": "http://localhost:6006" },
+  { "port": 135, "url": "" }
+]</pre>
 <pre id="sync-script" hidden># Dev Launchpad - Sync All GitHub Repositories
 # Auto-generated. Clones repositories you do not have locally and fast-forward-pulls the rest.
 #
@@ -561,7 +571,29 @@ Write-Host "Done. Cloned $cloned, updated $updated, failed $failed." -Foreground
     { rel: "mobile\\field-app", type: "Dart", web: "https://github.com/example-dev/field-app", stash: 0, branch: "main",
       branches: { "main": { dirty: false, remote: true, sync: true } } }
   ];
-  REPOS.forEach(function (r) { r.full = BASE + "\\" + r.rel; });
+  // Days since last activity (.git HEAD/index/reflog times) and the tasks ProjectTaskDetector would find.
+  var EXTRA = {
+    "api-gateway": { age: 0.2, tasks: [["Open ApiGateway.sln", "file"], ["dotnet build"], ["dotnet test"], ["dotnet run"]] },
+    "web-dashboard": { age: 0.01, tasks: [["pnpm install"], ["pnpm run dev"], ["pnpm run build"], ["pnpm run test"], ["pnpm run lint"]] },
+    "ray-tracer": { age: 9, tasks: [["cargo build"], ["cargo test"], ["cargo run"]] },
+    "compose-stack": { age: 23, tasks: [["docker compose up"], ["docker compose down"]] },
+    "dotfiles": { age: 140, tasks: [] },
+    "tools\\log-shipper": { age: 2, tasks: [["go build ./..."], ["go test ./..."], ["go run ."], ["make build"], ["make release"]] },
+    "ml\\notebook-utils": { age: 400, tasks: [["uv sync"], ["uv run pytest"]] },
+    "mobile\\field-app": { age: 61, tasks: [] }
+  };
+  REPOS.forEach(function (r) { r.full = BASE + "\\" + r.rel; r.age = EXTRA[r.rel].age; r.tasks = EXTRA[r.rel].tasks; });
+  // RepoActivity.FormatRelative
+  function relAge(days) {
+    var m = days * 1440;
+    if (m < 1) return "just now";
+    if (m < 60) return Math.floor(m) + "m ago";
+    if (m < 1440) return Math.floor(m / 60) + "h ago";
+    if (days < 14) return Math.floor(days) + "d ago";
+    if (days < 60) return Math.floor(days / 7) + "w ago";
+    if (days < 365) return Math.floor(days / 30) + "mo ago";
+    return Math.floor(days / 365) + "y ago";
+  }
 
   function dirExists(path) {
     if (blank(path)) return false;
@@ -741,7 +773,7 @@ Write-Host "Done. Cloned $cloned, updated $updated, failed $failed." -Foreground
     return REPOS.filter(function (x) { return lower(x.full).indexOf(r + "\\") === 0; }).map(function (x) {
       var st = x.branches[x.branch];
       return { repo: x, name: x.full.slice(trimEndSlash(root).length + 1), full: x.full, branch: x.branch,
-        type: x.type, web: x.web, dirty: st.dirty, remote: st.remote, sync: st.sync, stash: x.stash };
+        type: x.type, web: x.web, dirty: st.dirty, remote: st.remote, sync: st.sync, stash: x.stash, age: x.age };
     });
   }
   function subtitle(e) {
@@ -752,10 +784,12 @@ Write-Host "Done. Cloned $cloned, updated $updated, failed $failed." -Foreground
     if (e.stash > 0) b += " ~" + e.stash;
     tags.push("[" + b + "]");
     if (e.type) tags.push("(" + e.type + ")");
+    tags.push(relAge(e.age));
     return tags.join("  ") + "  " + e.full;
   }
   function statusTokens(e) {
     var s = "";
+    if (e.age >= 90) s += "stale ";
     if (e.dirty) s += "dirty ";
     if (e.remote && !e.sync) s += "unsynced ahead behind ";
     if (e.stash > 0) s += "stashed stash ";
@@ -810,6 +844,7 @@ Write-Host "Done. Cloned $cloned, updated $updated, failed $failed." -Foreground
       var more = [
         launchRepo("Open Folder", path, function () { return openFolder("Open Folder · " + e.name, path); }),
         launchRepo("Open in Terminal", path, function () { return openInTerminal("Open in Terminal · " + e.name, path); }),
+        { name: "Run Task…", run: function () { taskRepo = e; PAGES.tasks.title = "Run Task in " + e.name; return { type: "goto", page: "tasks" }; } },
         "sep",
         { name: "Copy Path", run: function () { return copyText("Copy Path · " + e.name, path, "Copied repository path."); } }
       ];
@@ -845,7 +880,7 @@ Write-Host "Done. Cloned $cloned, updated $updated, failed $failed." -Foreground
         more.push("sep");
         others.forEach(function (b) {
           more.push({ name: "Switch to " + b, run: function () {
-            logEntry("toast", "Switch branch · " + e.name, "git checkout " + b + "\n(working directory: " + path + ", hidden window, waits up to 30 s)",
+            logEntry("toast", "Switch branch · " + e.name, "git switch " + b + "\n(working directory: " + path + ", hidden window, stopped after 30 s; branch name validated first)",
               "Toast: Switched to " + b + ". The list refreshes with the new branch.");
             e.repo.branch = b;
             return toast("Switched to " + b + ".");
@@ -881,6 +916,51 @@ Write-Host "Done. Cloned $cloned, updated $updated, failed $failed." -Foreground
     };
   }
 
+  // ProjectTasksPage: tasks detected in one repo, run in a terminal at the repo folder.
+  var taskRepo = null;
+  function taskItems() {
+    var e = taskRepo;
+    if (!e) return [{ title: "No repository selected", sub: "Open a repo's context menu and pick Run Task…", icon: "info" }];
+    if (!e.repo.tasks.length) return [{ title: "No tasks found", sub: "Looked for package.json, .sln, Cargo.toml, go.mod, Makefile, justfile, and compose files", icon: "info" }];
+    var src = { ".NET": ".NET", "Node": "Node", "Rust": "Rust", "Docker": "Docker", "Go": "Go", "Python": "Python" }[e.type] || "Tasks";
+    return e.repo.tasks.map(function (t) {
+      var title = t[0], isFile = t[1] === "file";
+      var source = /^make /.test(title) ? "Make" : src;
+      return { title: title, sub: isFile ? source + " · open file" : source, icon: isFile ? "file" : "bolt", primary: { name: title, run: function () {
+        recordRecent(e.full);
+        if (isFile) return start(title + " · " + e.name, combine(e.full, title.replace(/^Open /, "")), "", null, "Opens the solution with its default app (usually Visual Studio).");
+        var cfg = load();
+        if (isWindowsTerminal(cfg.TerminalCommand)) {
+          return start(title + " · " + e.name, cfg.TerminalCommand, "-d " + q(e.full) + " cmd /k " + title, e.full, "Runs in a new Windows Terminal tab at the repo; the tab stays open so you can read the output.");
+        }
+        return start(title + " · " + e.name, "cmd.exe", "/k " + title, e.full, "Runs in a new console window at the repo that stays open.");
+      } } };
+    });
+  }
+
+  // LocalServersPage: DevServerDetector finds listeners on known dev ports (simulated listener table here).
+  var DEV_PORTS = { 3000: "Node, React, Next.js, Rails", 4200: "Angular", 5173: "Vite", 6006: "Storybook", 8000: "Django, FastAPI, uvicorn" };
+  // Simulated OS listener table (port and the URL DevServerDetector.BuildUrl would give it).
+  var SIM_LISTENERS = JSON.parse($("#sim-listeners").textContent);
+  function localItems(query) {
+    var cfg = load();
+    var configured = (cfg.LocalUrls || []).map(function (u) {
+      var m = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0):(\d+)/i.exec(u.Url || "");
+      return m ? +m[2] : null;
+    });
+    var items = [];
+    SIM_LISTENERS.filter(function (l) { return DEV_PORTS[l.port] && configured.indexOf(l.port) === -1; })
+      .sort(function (a, b) { return a.port - b.port; }).forEach(function (l) {
+      var p = l.port, url = l.url;
+      items.push({ title: "Open localhost:" + p, sub: "Running now · usually " + DEV_PORTS[p], icon: "bolt",
+        primary: { name: "Open localhost:" + p, run: function () { return openUrl("Open localhost:" + p, url); } } });
+    });
+    var saved = urlPage("LocalUrls", "", "", "server")(query).filter(function (it) { return it.primary; });
+    items = items.concat(saved);
+    if (!items.length) items.push({ title: "No local servers running or configured", sub: "Start a dev server, or add entries to LocalUrls in config.json", icon: "info" });
+    return items;
+  }
+
   function devToolsItems() {
     var cfg = load();
     function launch(name, file) {
@@ -909,16 +989,25 @@ Write-Host "Done. Cloned $cloned, updated $updated, failed $failed." -Foreground
     var n = t.slice(i + 1);
     return blank(n) ? null : n;
   }
+  // GitInputValidator.IsSafeCloneUrl
+  function isSafeCloneUrl(url) {
+    var v = (url || "").trim();
+    if (!v || v.charAt(0) === "-" || v.indexOf("::") !== -1) return false;
+    if (/[\s"'`|&;<>\x00-\x1f]/.test(v)) return false;
+    if (/^[A-Za-z0-9._-]+@[A-Za-z0-9.-]+:[A-Za-z0-9._~\/-][A-Za-z0-9._~\/@+-]*$/.test(v)) return true;
+    var m = /^(https?|ssh):\/\/([^\/]+)(\/.+)$/i.exec(v);
+    return !!m;
+  }
   function cloneItems(query) {
     var url = (query || "").trim();
     if (!url) return [{ title: "Paste a Git URL above to clone", sub: "Supports https://, git@, and ssh:// URLs", icon: "info" }];
-    var name = extractRepoName(url);
-    if (name === null) return [{ title: "Not a recognizable Git URL", sub: url, icon: "info" }];
+    var name = isSafeCloneUrl(url) ? extractRepoName(url) : null;
+    if (name === null || name === "." || name === ".." || name.charAt(0) === "-") return [{ title: "Not a recognizable Git URL", sub: "Use an https://, ssh://, or git@host:owner/repo URL", icon: "info" }];
     var cfg = load();
     if (blank(cfg.RepoRoot)) return [{ title: "Repo root not configured", sub: "Set RepoRoot in Settings first", icon: "info" }];
     var dest = combine(cfg.RepoRoot, name);
     return [{ title: "Clone " + name, sub: "→ " + dest, icon: "clone", primary: { name: "Clone " + name, run: function () {
-      logEntry("toast", "Clone " + name, "git clone " + q(url) + " " + q(dest) + "\n(working directory: " + cfg.RepoRoot + ", no window)",
+      logEntry("toast", "Clone " + name, "git clone -- " + url + " " + dest + "\n(each value passed as its own argument; working directory: " + cfg.RepoRoot + ", no window)",
         "Runs in the background so the palette stays responsive. Toast: Git operation started in the background.");
       return toast("Git operation started in the background.");
     } } }];
@@ -1083,7 +1172,8 @@ Write-Host "Done. Cloned $cloned, updated $updated, failed $failed." -Foreground
     } },
     repos: { title: "Repositories", placeholder: "Search repositories...", dynamic: true, items: repoItems },
     devtools: { title: "Developer Apps", placeholder: "Filter…", items: devToolsItems },
-    local: { title: "Local Servers", placeholder: "Filter…", items: urlPage("LocalUrls", "No local URLs configured", "No valid local URLs configured", "server") },
+    local: { title: "Local Servers", placeholder: "Filter…", items: localItems },
+    tasks: { title: "Run Task", placeholder: "Search tasks...", items: taskItems },
     favs: { title: "Favorite Websites", placeholder: "Filter…", items: urlPage("FavoriteWebsites", "No favorite websites configured", "No valid favorite websites configured", "star") },
     clone: { title: "Clone Repository", placeholder: "Paste a Git URL to clone…", dynamic: true, items: cloneItems },
     sync: { title: "Sync All GitHub Repos", placeholder: "Filter…", items: syncItems },

@@ -130,29 +130,28 @@ internal static class ProcessLauncher
         return Start(startInfo);
     }
 
+    /// <summary>How long <see cref="RunGit"/> waits for a quick git command before giving up.</summary>
+    internal const int GitTimeoutMilliseconds = 30_000;
+
     /// <summary>
     /// Runs a git command in <paramref name="workingDirectory"/>, waits up to 30 seconds for it
     /// to finish, and surfaces errors as a toast. Suitable for quick operations like
-    /// <c>git checkout</c>.
+    /// <c>git switch</c>. Arguments go through <see cref="ProcessStartInfo.ArgumentList"/>, so
+    /// each one reaches git as a single argument with no shell or quoting involved.
     /// </summary>
-    public static CommandResult RunGit(string workingDirectory, string arguments)
+    public static CommandResult RunGit(string workingDirectory, params string[] arguments)
     {
         if (string.IsNullOrWhiteSpace(workingDirectory))
         {
             return CommandResult.ShowToast("No repository path available.");
         }
 
+        string display = string.Join(' ', arguments);
+
         try
         {
-            var psi = new ProcessStartInfo
-            {
-                FileName = "git",
-                Arguments = arguments,
-                WorkingDirectory = workingDirectory,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                RedirectStandardError = true,
-            };
+            var psi = CreateGitStartInfo(workingDirectory, arguments);
+            psi.RedirectStandardError = true;
 
             using var process = Process.Start(psi);
             if (process is null)
@@ -160,21 +159,39 @@ internal static class ProcessLauncher
                 return CommandResult.ShowToast("Could not start git.");
             }
 
-            string stderr = process.StandardError.ReadToEnd();
-            process.WaitForExit(30_000);
+            // Read stderr asynchronously so a chatty or hung git cannot block the timeout.
+            var stderrTask = process.StandardError.ReadToEndAsync();
 
-            if (process.ExitCode != 0 && !string.IsNullOrWhiteSpace(stderr))
+            if (!process.WaitForExit(GitTimeoutMilliseconds))
             {
+                try
+                {
+                    process.Kill(entireProcessTree: true);
+                }
+                catch (Exception killEx)
+                {
+                    DevLaunchpadConfig.WriteDebugLog($"Could not stop timed-out git: {killEx.Message}");
+                }
+
+                DevLaunchpadConfig.WriteDebugLog($"git {display} in '{workingDirectory}' timed out.");
+                return CommandResult.ShowToast("git took too long and was stopped.");
+            }
+
+            string stderr = stderrTask.Wait(2_000) ? stderrTask.Result : string.Empty;
+
+            if (process.ExitCode != 0)
+            {
+                string message = string.IsNullOrWhiteSpace(stderr) ? $"exit code {process.ExitCode}" : stderr.Trim();
                 DevLaunchpadConfig.WriteDebugLog(
-                    $"git {arguments} in '{workingDirectory}' exited {process.ExitCode}: {stderr.Trim()}");
-                return CommandResult.ShowToast($"git error: {stderr.Trim()}");
+                    $"git {display} in '{workingDirectory}' exited {process.ExitCode}: {message}");
+                return CommandResult.ShowToast($"git error: {message}");
             }
 
             return CommandResult.Dismiss();
         }
         catch (Exception ex)
         {
-            DevLaunchpadConfig.WriteDebugLog($"RunGit failed '{arguments}' in '{workingDirectory}': {ex}");
+            DevLaunchpadConfig.WriteDebugLog($"RunGit failed '{display}' in '{workingDirectory}': {ex}");
             return CommandResult.ShowToast($"Could not run git: {ex.Message}");
         }
     }
@@ -183,31 +200,47 @@ internal static class ProcessLauncher
     /// Starts a git command in <paramref name="workingDirectory"/> without waiting for it to
     /// finish. Suitable for long-running operations like <c>git clone</c>.
     /// </summary>
-    public static CommandResult RunGitBackground(string workingDirectory, string arguments)
+    public static CommandResult RunGitBackground(string workingDirectory, params string[] arguments)
     {
         if (string.IsNullOrWhiteSpace(workingDirectory))
         {
             return CommandResult.ShowToast("No working directory configured.");
         }
 
+        string display = string.Join(' ', arguments);
+
         try
         {
-            Process.Start(new ProcessStartInfo
-            {
-                FileName = "git",
-                Arguments = arguments,
-                WorkingDirectory = workingDirectory,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-            });
-
+            Process.Start(CreateGitStartInfo(workingDirectory, arguments));
             return CommandResult.ShowToast("Git operation started in the background.");
         }
         catch (Exception ex)
         {
-            DevLaunchpadConfig.WriteDebugLog($"RunGitBackground failed '{arguments}' in '{workingDirectory}': {ex}");
+            DevLaunchpadConfig.WriteDebugLog($"RunGitBackground failed '{display}' in '{workingDirectory}': {ex}");
             return CommandResult.ShowToast($"Could not start git: {ex.Message}");
         }
+    }
+
+    /// <summary>
+    /// Builds the start info for a git process. Each argument is added to
+    /// <see cref="ProcessStartInfo.ArgumentList"/> separately; nothing is concatenated.
+    /// </summary>
+    internal static ProcessStartInfo CreateGitStartInfo(string workingDirectory, string[] arguments)
+    {
+        var psi = new ProcessStartInfo
+        {
+            FileName = "git",
+            WorkingDirectory = workingDirectory,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        };
+
+        foreach (string argument in arguments)
+        {
+            psi.ArgumentList.Add(argument);
+        }
+
+        return psi;
     }
 
     /// <summary>
@@ -292,6 +325,105 @@ internal static class ProcessLauncher
         {
             FileName = "ssh",
             Arguments = host,
+            UseShellExecute = true,
+        });
+    }
+
+    /// <summary>
+    /// Runs a project task such as <c>npm run dev</c> in a new terminal window at
+    /// <paramref name="workingDirectory"/>. The window stays open afterwards so output stays
+    /// readable. Only command lines that pass <see cref="IsSafeTaskCommandLine"/> are run.
+    /// </summary>
+    public static CommandResult RunInTerminal(string workingDirectory, string commandLine)
+    {
+        if (string.IsNullOrWhiteSpace(workingDirectory) || !Directory.Exists(workingDirectory))
+        {
+            return CommandResult.ShowToast($"Folder not found: {workingDirectory}");
+        }
+
+        var config = DevLaunchpadConfig.Load();
+        ProcessStartInfo? startInfo = BuildTaskStartInfo(config.TerminalCommand, workingDirectory, commandLine);
+        if (startInfo is null)
+        {
+            DevLaunchpadConfig.WriteDebugLog($"Refused to run task '{commandLine}' in '{workingDirectory}'.");
+            return CommandResult.ShowToast("That task can't be run safely from here.");
+        }
+
+        return Start(startInfo);
+    }
+
+    /// <summary>
+    /// Builds the start info for <see cref="RunInTerminal"/>. Windows Terminal gets
+    /// <c>wt -d "folder" cmd /k task</c>; any other terminal setting falls back to a classic
+    /// <c>cmd.exe /k task</c> window. Returns <c>null</c> when the command line or folder
+    /// contains characters that could change what runs.
+    /// </summary>
+    internal static ProcessStartInfo? BuildTaskStartInfo(string terminalCommand, string workingDirectory, string commandLine)
+    {
+        if (!IsSafeTaskCommandLine(commandLine) ||
+            workingDirectory.IndexOfAny(['"', ';', '%', '^', '&', '|', '<', '>']) >= 0)
+        {
+            return null;
+        }
+
+        if (!string.IsNullOrWhiteSpace(terminalCommand) && IsWindowsTerminal(terminalCommand))
+        {
+            return new ProcessStartInfo
+            {
+                FileName = terminalCommand,
+                Arguments = $"-d \"{workingDirectory}\" cmd /k {commandLine}",
+                WorkingDirectory = workingDirectory,
+                UseShellExecute = true,
+            };
+        }
+
+        return new ProcessStartInfo
+        {
+            FileName = "cmd.exe",
+            Arguments = $"/k {commandLine}",
+            WorkingDirectory = workingDirectory,
+            UseShellExecute = true,
+        };
+    }
+
+    /// <summary>
+    /// Returns <c>true</c> when <paramref name="commandLine"/> holds only letters, digits,
+    /// spaces, and <c>: _ . @ / + -</c>. That rules out every cmd.exe and Windows Terminal
+    /// operator (<c>&amp; | ; &lt; &gt; ^ % "</c>), so the task cannot chain extra commands.
+    /// </summary>
+    internal static bool IsSafeTaskCommandLine(string? commandLine)
+    {
+        if (string.IsNullOrWhiteSpace(commandLine) || commandLine.Length > 200 || commandLine.StartsWith('-'))
+        {
+            return false;
+        }
+
+        foreach (char c in commandLine)
+        {
+            bool allowed = char.IsAsciiLetterOrDigit(c) || c is ' ' or ':' or '_' or '.' or '@' or '/' or '+' or '-';
+            if (!allowed)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Opens <paramref name="filePath"/> with its default app (for example a .sln in
+    /// Visual Studio).
+    /// </summary>
+    public static CommandResult OpenFile(string filePath)
+    {
+        if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath))
+        {
+            return CommandResult.ShowToast($"File not found: {filePath}");
+        }
+
+        return Start(new ProcessStartInfo
+        {
+            FileName = filePath,
             UseShellExecute = true,
         });
     }

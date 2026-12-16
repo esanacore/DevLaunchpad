@@ -72,7 +72,8 @@ internal static class RepoScanner
                         IsDirty: GitHelper.IsDirty(currentPath, branch),
                         HasRemote: remoteHash is not null,
                         IsInSync: localHash is not null && remoteHash is not null && localHash == remoteHash,
-                        StashCount: GitHelper.GetStashCount(currentPath))));
+                        StashCount: GitHelper.GetStashCount(currentPath)),
+                    RepoActivity.GetLastActivityUtc(currentPath)));
                 return;
             }
 
@@ -108,7 +109,8 @@ internal readonly record struct RepoEntry(
     string? Branch,
     string? WebUrl,
     string? ProjectType,
-    RepoGitStatus GitStatus);
+    RepoGitStatus GitStatus,
+    DateTime? LastActivityUtc = null);
 
 /// <summary>
 /// Lightweight git status snapshot derived entirely from filesystem reads (no process spawn).
