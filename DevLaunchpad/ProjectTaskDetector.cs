@@ -33,8 +33,9 @@ internal static partial class ProjectTaskDetector
     [GeneratedRegex(@"^[A-Za-z0-9][A-Za-z0-9:_.@/+-]{0,63}$")]
     private static partial Regex SafeToken();
 
-    // Makefile target at the start of a line: "build:" or "test-unit: deps". Not "x := y".
-    [GeneratedRegex(@"^([A-Za-z0-9][A-Za-z0-9_.-]*)\s*:(?!=)")]
+    // Makefile target at the start of a line: "build:", "test-unit: deps" or "clean::".
+    // Not an assignment: "x := y", "x ::= y" or "x :::= y" (the colons run straight into "=").
+    [GeneratedRegex(@"^([A-Za-z0-9][A-Za-z0-9_.-]*)\s*:(?!:*=)")]
     private static partial Regex MakeTarget();
 
     // justfile recipe: "build:" or "test arg='x':". Not "x := y" assignments.
@@ -202,7 +203,12 @@ internal static partial class ProjectTaskDetector
 
     private static void AddDotNetTasks(string repoPath, List<ProjectTask> tasks)
     {
-        string[] solutions = SafeGetFiles(repoPath, "*.sln").Concat(SafeGetFiles(repoPath, "*.slnx")).ToArray();
+        // On Windows, "*.sln" also matches ".slnx" (a three-letter extension pattern matches longer
+        // extensions too), so drop repeats before taking the first few.
+        string[] solutions = SafeGetFiles(repoPath, "*.sln")
+            .Concat(SafeGetFiles(repoPath, "*.slnx"))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
         string[] projects = SafeGetFiles(repoPath, "*.csproj")
             .Concat(SafeGetFiles(repoPath, "*.fsproj"))
             .Concat(SafeGetFiles(repoPath, "*.vbproj"))

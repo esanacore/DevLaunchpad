@@ -42,6 +42,9 @@ public sealed class GitInputValidatorTests
     [InlineData("ftp://example.com/repo.git")]
     [InlineData("https://github.com/")]
     [InlineData("git@github.com:-oProxyCommand=calc")]
+    [InlineData("ssh://-oProxyCommand=calc@github.com/owner/repo.git")]
+    [InlineData("ssh://git@-oProxyCommand=calc/owner/repo.git")]
+    [InlineData("git@-oProxyCommand:owner/repo.git")]
     [InlineData("not-a-url")]
     public void IsSafeCloneUrl_DangerousOrInvalid_AreRejected(string? url)
     {

@@ -41,7 +41,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Security
 - **Clone Repository** no longer builds a git command line from the pasted text. A pasted value like
   `--upload-pack=...` or `ext::...` could have run a program. URLs must now be https, http, ssh, or
-  `user@host:path`, and are passed after `--` through `ProcessStartInfo.ArgumentList`.
+  `user@host:path`, and are passed after `--` through `ProcessStartInfo.ArgumentList`. An ssh user
+  or host that starts with `-` is rejected too, so ssh can't read it as an option.
 - Branch names read from `.git` are validated (git ref rules, no leading dash) before a switch.
 - Quick git commands now actually stop after 30 seconds; before, reading stderr first could block
   past the timeout.

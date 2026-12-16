@@ -161,6 +161,20 @@ public sealed class ProjectTaskDetectorTests : IDisposable
     }
 
     [Fact]
+    public void Detect_SlnAndSlnx_EachListedOnce()
+    {
+        Write("App.sln");
+        Write("App.slnx", "<Solution />");
+
+        string[] opens = ProjectTaskDetector.Detect(_dir)
+            .Where(t => t.Kind == ProjectTaskKind.OpenFile)
+            .Select(t => t.Title)
+            .ToArray();
+
+        Assert.Equal(["Open App.sln", "Open App.slnx"], opens);
+    }
+
+    [Fact]
     public void Detect_Slnx_IsRecognized()
     {
         Write("App.slnx", "<Solution />");
@@ -235,9 +249,12 @@ public sealed class ProjectTaskDetectorTests : IDisposable
             "export FOO := bar",
             "build: again",
             "deploy-prod:",
+            "IMMEDIATE ::= value",
+            "POSIX_IMMEDIATE :::= value",
+            "clean::",
         ];
 
-        Assert.Equal(["build", "test", "deploy-prod"], ProjectTaskDetector.ParseMakeTargets(lines));
+        Assert.Equal(["build", "test", "deploy-prod", "clean"], ProjectTaskDetector.ParseMakeTargets(lines));
     }
 
     [Fact]
@@ -247,6 +264,9 @@ public sealed class ProjectTaskDetectorTests : IDisposable
         [
             "set shell := [\"powershell\", \"-c\"]",
             "version := \"1.0\"",
+            "image := \"ghcr.io/owner/app:latest\"",
+            "url := 'http://localhost:8080'",
+            "tag:= \"v1:2\"",
             "alias b := build",
             "# comment",
             "build:",

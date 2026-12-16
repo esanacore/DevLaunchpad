@@ -18,7 +18,7 @@ namespace DevLaunchpad;
 internal static partial class GitInputValidator
 {
     // scp-style remote: user@host:path (e.g. git@github.com:owner/repo.git).
-    [GeneratedRegex(@"^[A-Za-z0-9._-]+@[A-Za-z0-9.-]+:[A-Za-z0-9._~/-][A-Za-z0-9._~/@+-]*$")]
+    [GeneratedRegex(@"^[A-Za-z0-9._-]+@[A-Za-z0-9.][A-Za-z0-9.-]*:[A-Za-z0-9._~/-][A-Za-z0-9._~/@+-]*$")]
     private static partial Regex ScpStyleUrl();
 
     /// <summary>
@@ -60,7 +60,12 @@ internal static partial class GitInputValidator
         }
 
         bool allowedScheme = uri.Scheme is "https" or "http" or "ssh";
-        return allowedScheme && !string.IsNullOrEmpty(uri.Host) && uri.AbsolutePath.Length > 1;
+
+        // ssh builds "user@host" from the URL, so a user or host starting with "-" could be read
+        // by ssh as an option (for example -oProxyCommand). Reject those outright.
+        bool optionLikePart = uri.UserInfo.StartsWith('-') || uri.Host.StartsWith('-');
+
+        return allowedScheme && !optionLikePart && !string.IsNullOrEmpty(uri.Host) && uri.AbsolutePath.Length > 1;
     }
 
     /// <summary>
