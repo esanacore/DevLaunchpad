@@ -1,4 +1,4 @@
-﻿using Microsoft.CommandPalette.Extensions;
+using Microsoft.CommandPalette.Extensions;
 using Microsoft.CommandPalette.Extensions.Toolkit;
 using System.Collections.Generic;
 
@@ -6,6 +6,8 @@ namespace DevLaunchpad.Pages;
 
 public sealed partial class LocalServersPage : ListPage
 {
+    private const string RunningGlyph = "\uE768";  // Play
+
     public LocalServersPage()
     {
         Title = "Local Servers";
@@ -17,18 +19,18 @@ public sealed partial class LocalServersPage : ListPage
         var items = new List<IListItem>();
         var config = DevLaunchpadConfig.Load();
 
-        if (config.LocalUrls == null || config.LocalUrls.Count == 0)
+        // Servers running right now on well-known dev ports, minus ones already configured.
+        foreach (var server in DevServerDetector.ExcludeConfigured(DevServerDetector.Detect(), config.LocalUrls))
         {
-            items.Add(new ListItem(new NoOpCommand())
+            items.Add(new ListItem(new OpenUrlCommand(server.Url))
             {
-                Title = "No local URLs configured",
-                Subtitle = "Add entries to config.json"
+                Title = $"Open localhost:{server.Port}",
+                Subtitle = $"Running now · usually {server.Hint}",
+                Icon = new IconInfo(RunningGlyph),
             });
-
-            return items.ToArray();
         }
 
-        foreach (var entry in config.LocalUrls)
+        foreach (var entry in config.LocalUrls ?? [])
         {
             if (string.IsNullOrWhiteSpace(entry.Title) || string.IsNullOrWhiteSpace(entry.Url))
             {
@@ -46,8 +48,8 @@ public sealed partial class LocalServersPage : ListPage
         {
             items.Add(new ListItem(new NoOpCommand())
             {
-                Title = "No valid local URLs configured",
-                Subtitle = "Check config.json"
+                Title = "No local servers running or configured",
+                Subtitle = "Start a dev server, or add entries to LocalUrls in config.json"
             });
         }
 

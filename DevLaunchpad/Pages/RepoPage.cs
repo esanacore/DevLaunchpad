@@ -59,7 +59,7 @@ public sealed partial class RepoPage : DynamicListPage
                 r.FullPath.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                 (r.ProjectType is not null &&
                  r.ProjectType.Contains(query, StringComparison.OrdinalIgnoreCase)) ||
-                StatusTokens(r.GitStatus).Contains(query, StringComparison.OrdinalIgnoreCase));
+                StatusTokens(r).Contains(query, StringComparison.OrdinalIgnoreCase));
         }
 
         var ordered = matches
@@ -96,6 +96,7 @@ public sealed partial class RepoPage : DynamicListPage
         {
             new CommandContextItem(LaunchCommand("Open Folder", path, () => ProcessLauncher.OpenFolder(path))),
             new CommandContextItem(LaunchCommand("Open in Terminal", path, () => ProcessLauncher.OpenInTerminal(path))),
+            new CommandContextItem(new ProjectTasksPage(path, repo.DisplayName)),
             new Separator(),
             new CommandContextItem(new SafeInvokableCommand(
                 "Copy Path",
@@ -147,6 +148,7 @@ public sealed partial class RepoPage : DynamicListPage
         // Branch switching: show other local branches as "Switch to …" context items.
         var otherBranches = GitHelper.GetLocalBranches(path)
             .Where(b => !string.Equals(b, repo.Branch, StringComparison.Ordinal))
+            .Where(GitInputValidator.IsSafeBranchName)
             .Take(15)
             .ToList();
 
@@ -160,10 +162,14 @@ public sealed partial class RepoPage : DynamicListPage
                     $"Switch to {captured}",
                     () =>
                     {
-                        ProcessLauncher.RunGit(path, $"checkout {captured}");
+                        // "git switch" only accepts branch names, so a value can never be read
+                        // as a file path the way "checkout" can.
+                        var result = ProcessLauncher.RunGit(path, "switch", captured);
                         InvalidateCache();
                         RaiseItemsChanged(0);
-                        return CommandResult.ShowToast($"Switched to {captured}.");
+                        return result.Kind == CommandResultKind.Dismiss
+                            ? CommandResult.ShowToast($"Switched to {captured}.")
+                            : result;
                     })));
             }
         }
@@ -178,7 +184,7 @@ public sealed partial class RepoPage : DynamicListPage
     }
 
     // Builds the list subtitle as a metadata prefix (branch + status, project type) followed
-    // by the path, e.g. "[main ↕ * ~2]  (Rust)  C:\src\my-repo".
+    // by the path, e.g. "[main ↕ * ~2]  (Rust)  3d ago  C:\src\my-repo".
     //   ↕   = local and remote tracking hashes differ (needs push or pull)
     //   *   = staged changes or mid-merge/rebase/cherry-pick
     //   ~N  = N stash entries
@@ -203,14 +209,22 @@ public sealed partial class RepoPage : DynamicListPage
             tags.Add($"({repo.ProjectType})");
         }
 
+        if (repo.LastActivityUtc is not null)
+        {
+            tags.Add(RepoActivity.FormatRelative(repo.LastActivityUtc.Value, DateTime.UtcNow));
+        }
+
         return tags.Count == 0 ? repo.FullPath : $"{string.Join("  ", tags)}  {repo.FullPath}";
     }
 
-    // Returns searchable status keywords for a git status snapshot.
-    // Allows typing "dirty", "unsynced", or "stashed" to filter the list.
-    private static string StatusTokens(RepoGitStatus status)
+    // Returns searchable status keywords for a repository.
+    // Allows typing "dirty", "unsynced", "stashed", or "stale" to filter the list.
+    private static string StatusTokens(RepoEntry repo)
     {
+        RepoGitStatus status = repo.GitStatus;
         var sb = new StringBuilder();
+        if (RepoActivity.IsStale(repo.LastActivityUtc, DateTime.UtcNow))
+            sb.Append("stale ");
         if (status.IsDirty)
             sb.Append("dirty ");
         if (status.HasRemote && !status.IsInSync)

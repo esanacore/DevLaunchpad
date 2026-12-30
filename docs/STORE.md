@@ -10,6 +10,17 @@ getting a build from this repo into the Microsoft Store.
 > helpers — and walks through Partner Center. This document is the underlying technical reference
 > those steps build on. Current release status lives in [`../TODO.md`](../TODO.md).
 
+## 0. Before you start
+
+- **Developer account**: individual registration in Partner Center is free as of the
+  Microsoft Learn Command Palette publishing guide (updated October 2026). Check the
+  registration page for the current terms before signing up; signing up and accepting the
+  agreement is the account owner's step.
+- **Listing copy**: a ready draft (description with the required Command Palette phrase,
+  certification tester notes, search terms) is in [`STORE_LISTING.md`](STORE_LISTING.md).
+- **Not ready for a Store account yet?** [`WINGET.md`](WINGET.md) covers WinGet and the
+  Command Palette Extension Gallery.
+
 ## 1. Reserve the app in Partner Center
 
 1. Sign in to [Partner Center](https://partner.microsoft.com/dashboard) with a
@@ -57,7 +68,20 @@ msbuild DevLaunchpad/DevLaunchpad.csproj `
   /p:AppxPackageDir=AppPackages\
 ```
 
-Repeat with `Platform=arm64` for the Arm64 package. The Store re-signs uploads with
+Repeat with `Platform=arm64` for the Arm64 package, using a separate `AppxPackageDir` (for
+example `AppPackages\arm64\`) so the two builds don't overwrite each other.
+
+Optionally combine both into one bundle, which Microsoft's guide recommends for
+Command Palette extensions:
+
+```powershell
+# bundle_mapping.txt lists each package:
+# [Files]
+# "AppPackages\x64\DevLaunchpad_1.3.0.0_x64.msix" "DevLaunchpad_1.3.0.0_x64.msix"
+# "AppPackages\arm64\DevLaunchpad_1.3.0.0_arm64.msix" "DevLaunchpad_1.3.0.0_arm64.msix"
+makeappx bundle /f bundle_mapping.txt /p DevLaunchpad_1.3.0.0.msixbundle
+```
+ The Store re-signs uploads with
 your publisher certificate, so these packages do **not** need to be signed for
 submission. (For local sideload testing you must sign with your own certificate
 and trust it.)
@@ -66,7 +90,9 @@ and trust it.)
 
 1. In Partner Center, create a submission and upload the **x64** and **arm64**
    `.msix` files (the Store accepts multiple architectures in one submission).
-2. Fill in **Store listing**: description, category (*Developer tools*), a
+2. Fill in **Store listing** from [`STORE_LISTING.md`](STORE_LISTING.md): description
+   (keep the sentence "Dev Launchpad integrates with the Windows Command Palette to ..."),
+   category (*Developer tools*), a
    **support contact** (email or the GitHub issues URL), and the **privacy policy
    URL** (host [`PRIVACY.md`](PRIVACY.md), e.g. via GitHub Pages, and link it).
 3. Add **screenshots** captured per [`images/SCREENSHOTS.md`](images/SCREENSHOTS.md)
@@ -74,7 +100,10 @@ and trust it.)
 4. **Properties → Capabilities**: only `runFullTrust` is declared; expect the
    restricted-capability review note for `runFullTrust` and explain it is required
    for the out-of-process COM server that PowerToys activates.
-5. Submit for certification.
+5. **Submission options → Notes for certification**: paste the tester notes from
+   [`STORE_LISTING.md`](STORE_LISTING.md) so testers install PowerToys and enable Command
+   Palette first. Without them, certification can fail with "app does nothing".
+6. Submit for certification. Once it passes, the listing is usually live within hours.
 
 ## 5. Validate before you submit (recommended)
 

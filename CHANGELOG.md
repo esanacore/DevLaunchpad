@@ -8,6 +8,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Run Task…** on every repository: lists tasks found in the repo's root files (npm, pnpm, yarn,
+  and bun scripts picked by lockfile; Open .sln/.slnx; dotnet build/test/run; cargo; go; uv sync and
+  pytest; Gradle wrapper or Maven; make targets; just recipes; docker compose up/down) and runs the
+  chosen one in a terminal at the repo folder.
+- **Running dev servers** on the Local Servers page: anything listening on a well-known dev port
+  (5173 Vite, 4200 Angular, 3000 Node/Next.js, 8000 Django/FastAPI, 6006 Storybook, and others) shows
+  as "Running now", minus ports already in `LocalUrls`. Reads the OS listener table only.
+- **Last activity** in each repository's subtitle (`3d ago`), from `.git` file times, and a `stale`
+  search word for repos idle 90 days or more.
+- ADR-0002 sets the product direction (repo-centric dev launcher) and records what other Command
+  Palette extensions already cover. `docs/STORE_LISTING.md` drafts the Store listing and
+  certification notes; `docs/WINGET.md` covers WinGet and the Extension Gallery.
 - **Plate** (`docs/drawings/plate.svg`, linked from the README): one page that draws the extension's main
   parts and how a command moves through them, in the manner of an antique patent drawing, with a numbered
   key in `docs/drawings/README.md`. Agent instruction files now also require keeping the drawings current
@@ -21,6 +33,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the command the extension would run to an on-page launch log. No build, network, or backend needed.
 
 ### Changed
+- Branch switching runs `git switch` instead of `git checkout`, and reports git's error instead of
+  always saying it switched.
+- `docs/STORE.md` covers the free individual Partner Center account, msixbundle, the required
+  description sentence, and certification tester notes.
+
+### Security
+- **Clone Repository** no longer builds a git command line from the pasted text. A pasted value like
+  `--upload-pack=...` or `ext::...` could have run a program. URLs must now be https, http, ssh, or
+  `user@host:path`, and are passed after `--` through `ProcessStartInfo.ArgumentList`. An ssh user
+  or host that starts with `-` is rejected too, so ssh can't read it as an option.
+- Branch names read from `.git` are validated (git ref rules, no leading dash) before a switch.
+- Quick git commands now actually stop after 30 seconds; before, reading stderr first could block
+  past the timeout.
+- Task commands only run when they contain letters, digits, spaces, and `: _ . @ / + -`, so a
+  hostile `package.json` script name cannot chain extra commands.
+
+### Changed (agent instructions)
 - Agent instruction files (`AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, `HELP.md`, `SYSTEM_PROMPT.md`,
   `COPILOT_INSTRUCTIONS.md`, `.github/copilot-instructions.md`, `.cursorrules`, `.cursor/rules/project.mdc`,
   `.project-rules.md`, `.agent-instructions.md`, `.openhands_instructions`, `.antigravity/instructions.md`)

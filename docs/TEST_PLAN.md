@@ -29,13 +29,18 @@ headless testing, so coverage is focused on extracted, framework-independent log
 | `ConfigDefaultsTests.cs` | Default config generation and field validity |
 | `ConfigLogicTests.cs` | Config load/save, recent-repo tracking, pinning, reset |
 | `ConfigSerializationTests.cs` | JSON round-trip and AOT source-generated context |
+| `DevServerDetectorTests.cs` | Known dev-port filtering, ordering, URL building, and de-duplication against `LocalUrls` |
 | `DevLaunchpadSettingsTests.cs` | `DevLaunchpadSettings` config seeding and write-back bridge |
 | `GitHelperTests.cs` | Branch parsing, remote URL detection, clone command, Issues/PR URL derivation |
+| `GitInputValidatorTests.cs` | Clone URL and branch name validation: option injection, `ext::`/`fd::`/`file://`, shell characters |
 | `ProcessLauncherConfigTests.cs` | Config-driven process launcher behavior |
 | `ProcessLauncherTests.cs` | Input validation guard paths and `IsWindowsTerminal` detection |
 | `ProjectTypeDetectorTests.cs` | Tech-stack inference from marker files, priority ordering |
+| `ProjectTaskDetectorTests.cs` | Task detection per stack, package-manager choice, make/just parsing, caps, unsafe names |
+| `RepoActivityTests.cs` | Last-activity file times, relative labels, stale threshold |
 | `RepoScannerTests.cs` | Git repository discovery, depth bounding, project-type population |
 | `StoreReadinessCheckerTests.cs` | MSIX manifest, Store documentation, privacy policy, publish profiles, and `runFullTrust` readiness |
+| `TaskLaunchTests.cs` | Task command-line safety, terminal start info, git `ArgumentList` start info |
 
 ### Test Helpers
 
@@ -50,6 +55,7 @@ headless testing, so coverage is focused on extracted, framework-independent log
 | Extractable logic (non-UI) | Line | 80% |
 | `GitHelper`, `RepoScanner`, `ProjectTypeDetector` | Branch | 85% |
 | `ProcessLauncher` guard paths | Branch | 95% |
+| `GitInputValidator`, `ProjectTaskDetector` safety checks | Branch | 95% |
 
 New or modified logic in extractable modules should meet the floor on its own.
 

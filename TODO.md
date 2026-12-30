@@ -2,6 +2,31 @@
 
 This file is the living roadmap for Dev Launchpad.
 
+## Direction
+
+Dev Launchpad is the repo-centric developer launcher for Windows: find a repository, see its
+state, and do the next thing in it. See
+[ADR-0002](docs/adr/0002-product-direction-repo-centric-launcher.md) for the reasoning and
+what already exists.
+
+### Next up (in order)
+
+- [x] Harden every git launch: clone URL and branch name validation, `ArgumentList`, a real
+      timeout on quick git commands.
+- [x] Run Task per repository (npm/pnpm/yarn/bun scripts, .sln, dotnet, cargo, go, uv/pytest,
+      gradle/maven, make, just, docker compose).
+- [x] Running dev servers on the Local Servers page (known dev ports only, no network).
+- [x] Last activity in the repository subtitle, and a `stale` search word (90+ days).
+- [ ] Upgrade `Microsoft.CommandPalette.Extensions` from 0.5 to the current SDK and verify on
+      Windows. Unlocks the items below.
+- [ ] Details pane for a repository (README excerpt, branch, remote, recent commits, tasks).
+- [ ] Filters on the Repositories page (stack, dirty, unsynced, stale) using SDK filters.
+- [ ] Dock band with pinned repositories and running dev servers.
+- [ ] Monorepo awareness: detect tasks one folder deep (`apps/*`, `packages/*`, `src/*`).
+- [ ] Worktrees: list `git worktree` folders under their repository.
+- [ ] Open in a chosen editor per repository (VS, VS Code, Rider, Cursor) from context menu.
+- [ ] Fetch all / pull current branch as explicit actions (process spawn on demand only).
+
 ## Features
 
 - [x] Terminal in Projects Root (Developer Tools page)
@@ -13,7 +38,7 @@ This file is the living roadmap for Dev Launchpad.
   - [x] Quick links (Issues, Pull/Merge Requests) and Copy Clone Command for GitHub/GitLab/Bitbucket
   - [x] Dirty/ahead-behind status indicators (`↕` out-of-sync with remote, `*` staged changes or mid-operation)
   - [x] Stash count indicator (`~N`) in branch tag; reads `.git/logs/refs/stash`
-  - [x] Branch switching from context menu (up to 15 local branches; runs `git checkout`)
+  - [x] Branch switching from context menu (up to 15 local branches; runs `git switch`, names validated)
   - [x] Clone Repository top-level command (paste URL → clone into RepoRoot in background)
   - [x] Sync All GitHub Repos command (bulk clone new + `pull --ff-only` existing via `gh`, run in a
         visible terminal). Follow-up: optional owner/org scoping and a dry-run/preview mode.
@@ -65,7 +90,9 @@ reference. Remaining external steps:
       real values to the public repo — use VS "Associate App with the Store").
 - [ ] Capture the screenshots in `docs/images/SCREENSHOTS.md` and drop the PNGs into `docs/images/`.
 - [ ] Host `docs/PRIVACY.md` (e.g. GitHub Pages) and enter the privacy-policy URL in the listing.
-- [ ] Fill the Store listing: description, category (Developer tools), support contact.
+- [ ] Fill the Store listing from [`docs/STORE_LISTING.md`](docs/STORE_LISTING.md): description
+      (must contain the Command Palette phrase), category (Developer tools), support contact,
+      and the tester note that PowerToys is required.
 - [ ] Build x64 + arm64 MSIX (CI artifacts or local), run WACK, then submit for certification.
 
 ## Tooling
@@ -78,4 +105,8 @@ reference. Remaining external steps:
 - [x] Export configuration backup snapshots from the Configuration page.
 - [ ] Import configuration backup snapshots from the Configuration page.
 - [ ] Add a contributor-facing command or CI job that runs `StoreReadinessChecker` outside the test suite.
+- [ ] WinGet distribution (see [`docs/WINGET.md`](docs/WINGET.md)): Inno Setup installer per
+      architecture, release workflow, first manifest submitted by hand.
+- [ ] List in the Command Palette Extension Gallery (PR to `microsoft/CmdPal-Extensions`)
+      once the Store or WinGet listing is live.
 - [ ] Telemetry: Anonymous usage analytics (opt-in).

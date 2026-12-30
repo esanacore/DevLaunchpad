@@ -41,16 +41,16 @@ public sealed partial class CloneRepoPage : DynamicListPage
             ];
         }
 
-        string? repoName = ExtractRepoName(url);
+        string? repoName = GitInputValidator.IsSafeCloneUrl(url) ? ExtractRepoName(url) : null;
 
-        if (repoName is null)
+        if (repoName is null || !IsSafeFolderName(repoName))
         {
             return
             [
                 new ListItem(new NoOpCommand())
                 {
                     Title = "Not a recognizable Git URL",
-                    Subtitle = url,
+                    Subtitle = "Use an https://, ssh://, or git@host:owner/repo URL",
                 },
             ];
         }
@@ -77,7 +77,7 @@ public sealed partial class CloneRepoPage : DynamicListPage
         [
             new ListItem(new SafeInvokableCommand(
                 $"Clone {repoName}",
-                () => ProcessLauncher.RunGitBackground(repoRoot, $"clone \"{capturedUrl}\" \"{dest}\"")))
+                () => ProcessLauncher.RunGitBackground(repoRoot, "clone", "--", capturedUrl, dest)))
             {
                 Title = $"Clone {repoName}",
                 Subtitle = $"→ {dest}",
@@ -121,6 +121,20 @@ public sealed partial class CloneRepoPage : DynamicListPage
 
         string name = trimmed[(lastSlash + 1)..];
         return string.IsNullOrWhiteSpace(name) ? null : name;
+    }
+
+    /// <summary>
+    /// Returns <c>true</c> when <paramref name="name"/> is safe to use as a folder under
+    /// <c>RepoRoot</c>: no path separators, no "." or "..", and no leading dash.
+    /// </summary>
+    internal static bool IsSafeFolderName(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name) || name is "." or ".." || name.StartsWith('-'))
+        {
+            return false;
+        }
+
+        return name.IndexOfAny(['/', '\\', ':', '*', '?', '"', '<', '>', '|']) < 0;
     }
 
     private sealed partial class NoOpCommand : InvokableCommand

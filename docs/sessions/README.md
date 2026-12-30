@@ -32,3 +32,4 @@ Newest first.
 
 | Date | Session | Topics |
 | --- | --- | --- |
+| 2026-12-15 | [Product direction, Run Task, dev servers, and launch hardening](2026-12-15-project-tasks-and-hardening.md) | product direction, ADR-0002, Run Task, ProjectTaskDetector, DevServerDetector, RepoActivity, last activity, stale, GitInputValidator, clone injection, ArgumentList, git switch, RunGit timeout, Microsoft Store, Partner Center, WinGet, Extension Gallery, STORE_LISTING |

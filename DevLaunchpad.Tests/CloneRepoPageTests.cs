@@ -37,4 +37,19 @@ public sealed class CloneRepoPageTests
     {
         Assert.Equal("my-repo", CloneRepoPage.ExtractRepoName("https://github.com/owner/my-repo/"));
     }
+
+    [Theory]
+    [InlineData("my-repo", true)]
+    [InlineData("DevLaunchpad.Tests", true)]
+    [InlineData("..", false)]
+    [InlineData(".", false)]
+    [InlineData("-evil", false)]
+    [InlineData("a/b", false)]
+    [InlineData("a\\b", false)]
+    [InlineData("c:x", false)]
+    [InlineData("", false)]
+    public void IsSafeFolderName_ChecksDestinationFolder(string name, bool expected)
+    {
+        Assert.Equal(expected, CloneRepoPage.IsSafeFolderName(name));
+    }
 }

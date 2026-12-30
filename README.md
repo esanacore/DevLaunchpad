@@ -61,6 +61,9 @@ DevLaunchpad/
 
 ## Features
 
+- **Run Task**: Each repository lists its own tasks (npm/pnpm/yarn/bun scripts, .sln, dotnet, cargo,
+  go, uv/pytest, Gradle/Maven, make, just, docker compose) and runs them in a terminal there
+- **Running Dev Servers**: Local Servers shows what is listening on common dev ports right now
 - **Repository Management**: Automatically discover and access Git repositories, each tagged with
   its current branch and detected tech stack (.NET, Node, Rust, Go, Python, …)
 - **Bulk GitHub Sync**: Clone every GitHub repository you can access (and fast-forward-pull the
@@ -145,11 +148,17 @@ Once published, install directly from the Microsoft Store. See
 - Detects repositories by `.git` folders
 - Shows each repo's **current branch** and detected **tech stack** (e.g. `[main]  (Rust)`),
   read straight from the filesystem without spawning `git`
-- **Live search** filters by name, path, *or* tech stack — type `rust` to see only Rust repos
+- Shows **last activity** (`3d ago`) from `.git` file times
+- **Live search** filters by name, path, *or* tech stack — type `rust` to see only Rust repos, or
+  `dirty`, `unsynced`, `stashed`, `stale` (idle 90+ days) to filter by state
 - For each repository, provides actions:
   - **Open in Editor**: Opens in configured editor (VS Code, etc.)
   - **Open Folder**: Opens in Windows Explorer
   - **Open in Terminal**: Opens configured terminal in repo directory
+  - **Run Task…**: lists the repo's tasks and runs the one you pick in a terminal at the repo
+    (Windows Terminal gets `wt -d <repo> cmd /k <task>`, anything else a `cmd /k` window).
+    Script and target names with shell characters are skipped.
+  - **Switch to {branch}**: runs `git switch` for up to 15 local branches
   - **Copy Path** / **Copy Clone Command** (`git clone <url>`)
   - **Open Remote in Browser**, and for GitHub/GitLab/Bitbucket repos,
     **Open Issues** and **Open Pull/Merge Requests**
@@ -179,6 +188,9 @@ Quick launch for common development applications:
 - **Windows Terminal** (or configured terminal)
 
 ### 🌐 Local Servers (`LocalServersPage`)
+- **Running now**: lists dev servers listening on well-known ports (Vite 5173, Angular 4200,
+  Next.js/Node 3000, Django/FastAPI 8000, Storybook 6006, and more). It reads the Windows TCP
+  listener table only; no connection is made.
 - Opens configurable localhost development URLs
 - Default includes common ports: 3000, 5173, 8000
 - Fully customizable via `config.json`
